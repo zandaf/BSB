@@ -50,3 +50,69 @@ Exemples du sujet vérifiés par `test` : `CLE` : `ATTAQUE A L'AUBE` → `CEXCBY
 ## Captures d'écran
 
 *(à ajouter : sortie de `test`, de `casser` et de `bonus`)*
+
+---
+
+# CryptoBox — TP3 : RSA jouet et empreintes SHA-256
+
+Outil en Python 3, sans bibliothèque externe : uniquement `hashlib`, `itertools`, `string` et `sys` de la bibliothèque standard. Tout le code est dans `cryptobox.py`.
+
+## Lancer l'outil
+
+```bash
+python3 cryptobox.py --test     # tests avec les exemples de l'énoncé
+python3 cryptobox.py            # menu interactif
+```
+
+Le menu propose : générer des clés, chiffrer, déchiffrer, casser une clé publique, SHA-256 d'un texte, SHA-256 d'un fichier, comparer deux fichiers, retrouver un mot de passe, et l'option 9 qui résout le défi du groupe 24.
+
+## Partie A : RSA jouet
+
+Aucune bibliothèque RSA et pas de `pow(m, e, n)` : tout est codé à la main.
+
+- `generer_cles(p, q, e)` : calcule `n = p × q` et `φ = (p − 1) × (q − 1)`, vérifie `n > 25`, vérifie `e`, puis cherche `d`.
+- `verifier_e(e, φ)` : refuse `e` si un nombre de 2 à `e` divise à la fois `e` et `φ`.
+- `trouver_d(e, φ)` : essaie `d = 1, 2, 3…` jusqu'à `(e × d) mod φ = 1`.
+- `puissance_mod(m, e, n)` : `r = 1`, puis on répète `e` fois `r = (r × m) mod n`. Le résultat reste toujours inférieur à `n`, donc les nombres restent petits.
+- `chiffrer_nombre` / `dechiffrer_nombre` : `c = puissance_mod(m, e, n)` et `m = puissance_mod(c, d, n)`.
+- `chiffrer_mot` / `dechiffrer_mot` : A = 0 … Z = 25, **chaque lettre est chiffrée seule** (un mot de 8 lettres donne 8 nombres).
+- `casser_rsa(n, e, nombres)` : teste les diviseurs 2, 3, 4… jusqu'à trouver `p`, en déduit `q = n / p`, puis `φ`, `d`, et déchiffre.
+
+**Pourquoi ça marche :** `d` est l'inverse de `e` modulo `φ`, donc `m^(e×d) ≡ m (mod n)` : déchiffrer annule chiffrer. **Pourquoi la casse fonctionne :** avec un `n` minuscule, trouver `p` par essais est instantané. Avec un vrai RSA (`n` de plusieurs centaines de chiffres), cette recherche est impossible en pratique, et c'est ce qui fait la sécurité.
+
+## Partie B : empreintes SHA-256
+
+Utilise `hashlib` de la bibliothèque standard.
+
+- `sha256_texte(texte)` : encode en UTF-8 puis calcule l'empreinte (64 caractères hexadécimaux).
+- `sha256_fichier(chemin)` : lit le fichier en binaire par blocs de 64 Ko et met à jour l'empreinte, ce qui fonctionne même pour un gros fichier.
+- `comparer_fichiers(a, b)` : compare les deux empreintes. Identiques : fichiers identiques ; différentes : fichier modifié (le moindre bit changé donne une empreinte totalement différente).
+- `retrouver_mot_de_passe(empreinte)` : teste `AAAA, AAAB… ZZZZ` (26⁴ = 456 976 possibilités) et garde le mot dont l'empreinte correspond.
+
+## Tests
+
+`python3 cryptobox.py --test` vérifie tous les exemples de l'énoncé :
+
+- `p = 5, q = 11, e = 3` → `n = 55`, `φ = 40`, `d = 27` ; chiffrer 9 → 14 ; déchiffrer 14 → 9 ; `BSD` → `1 2 27`
+- `p = 61, q = 53, e = 17` → `n = 3233`, `d = 2753` ; chiffrer 65 → 2790
+- SHA-256 de `abc`, du texte vide et de `BSD`
+
+## Résultats obtenus (groupe 24)
+
+| Question | Réponse |
+|---|---|
+| Flag RSA (`n = 2867`, `d = 2179`) | `YDCEQLUT` |
+| Flag casse RSA (`n = 11659`, `e = 7`) | `GWDYVVXS` |
+| Bonus mot de passe | `UPAA` |
+
+Détail de la casse RSA : `n = 89 × 131`, `φ = 11440`, `d = 4903`.
+
+## Limites
+
+- RSA jouet : chaque lettre est chiffrée seule, donc c'est un simple chiffrement par substitution, facile à casser par analyse de fréquence. Ce n'est pas sécurisé.
+- `puissance_mod` fait `e` multiplications (ou `d` pour déchiffrer) : trop lent pour de grands exposants, d'où la méthode du carré-multiplié dans les vraies implémentations.
+- La recherche du mot de passe ne marche que pour 4 lettres majuscules.
+
+## Captures d'écran
+
+*(à ajouter : sortie de `--test`, du menu, de l'option 9 et d'une comparaison de fichiers)*
